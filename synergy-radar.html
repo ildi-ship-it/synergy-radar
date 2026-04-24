@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYNERGY Score Radar</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #F7F8FA;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+
+  .wrapper {
+    width: 100%;
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* --- LEFT: radar panel --- */
+  .radar-panel {
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px 24px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+    position: relative;
+  }
+
+  .panel-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin-bottom: 4px;
+  }
+
+  .panel-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1A1A2E;
+    margin-bottom: 18px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  .legend-row {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: #6B7280;
+    font-weight: 500;
+  }
+
+  .legend-swatch {
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .legend-swatch.current { background: #E94560; }
+  .legend-swatch.target  { background: #1A1A2E; opacity: .5; border-top: 2px dashed #1A1A2E; height: 0; }
+
+  /* --- RIGHT: dimension cards --- */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .score-hero {
+    background: #1A1A2E;
+    border-radius: 14px;
+    padding: 18px 20px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  .score-hero-left .sh-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin-bottom: 2px;
+  }
+
+  .score-hero-left .sh-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .score-hero-right {
+    text-align: right;
+  }
+
+  .sh-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 32px;
+    font-weight: 500;
+    color: #E94560;
+    line-height: 1;
+  }
+
+  .sh-max {
+    font-size: 12px;
+    color: #6B7280;
+    margin-top: 2px;
+  }
+
+  .sh-tier {
+    display: inline-block;
+    margin-top: 6px;
+    background: #E94560;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+
+  .dim-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05);
+    border-left: 3px solid transparent;
+    transition: transform .15s ease, box-shadow .15s ease;
+    cursor: default;
+  }
+
+  .dim-card:hover {
+    transform: translateX(2px);
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+
+  .dim-card.critical  { border-left-color: #E94560; }
+  .dim-card.developing{ border-left-color: #EF9F27; }
+  .dim-card.strong    { border-left-color: #059669; }
+
+  .dim-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+
+  .dim-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1A1A2E;
+  }
+
+  .dim-meta {
+    font-size: 9px;
+    color: #9CA3AF;
+    margin-top: 1px;
+    font-weight: 500;
+  }
+
+  .dim-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .dim-score.critical  { color: #E94560; }
+  .dim-score.developing{ color: #EF9F27; }
+  .dim-score.strong    { color: #059669; }
+
+  .dim-track {
+    height: 4px;
+    background: #F3F4F6;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .dim-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width .6s ease;
+  }
+
+  /* tier scale */
+  .tier-scale {
+    background: #fff;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05);
+    margin-top: 2px;
+  }
+
+  .ts-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin-bottom: 8px;
+  }
+
+  .ts-row {
+    display: flex;
+    gap: 4px;
+  }
+
+  .ts-seg {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+  }
+
+  .ts-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+
+  .ts-tick {
+    font-size: 8px;
+    color: #9CA3AF;
+    font-weight: 500;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .ts-names {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .ts-name {
+    flex: 1;
+    font-size: 8px;
+    color: #6B7280;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* marker dot on scale */
+  .ts-marker-wrap {
+    position: relative;
+    height: 10px;
+    margin-top: 2px;
+  }
+
+  .ts-marker {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #1A1A2E;
+    top: 1px;
+    transform: translateX(-50%);
+  }
+
+  .ts-marker-label {
+    position: absolute;
+    top: -14px;
+    transform: translateX(-50%);
+    font-size: 8px;
+    font-weight: 700;
+    font-family: 'DM Mono', monospace;
+    color: #1A1A2E;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- LEFT: Radar -->
+  <div class="radar-panel">
+    <div class="panel-label">Gen-Y Hitch · Baseline 2025</div>
+    <div class="panel-title">SYNERGY Dimension Radar</div>
+    <div class="chart-wrap">
+      <canvas id="radarChart"></canvas>
+    </div>
+    <div class="legend-row">
+      <div class="legend-item">
+        <div class="legend-swatch current"></div>
+        Current Score
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch target"></div>
+        Target Score
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Score + Dimension Cards -->
+  <div class="right-panel">
+
+    <!-- Overall score hero -->
+    <div class="score-hero">
+      <div class="score-hero-left">
+        <div class="sh-label">Overall</div>
+        <div class="sh-name">SYNERGY Score</div>
+        <div class="sh-tier">Critical</div>
+      </div>
+      <div class="score-hero-right">
+        <div class="sh-score">25.75</div>
+        <div class="sh-max">/ 100 pts</div>
+      </div>
+    </div>
+
+    <!-- Dimension cards -->
+    <div class="dim-card critical">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">Structured Data</div>
+          <div class="dim-meta">Weight 20% · 3/20 pts</div>
+        </div>
+        <div class="dim-score critical">15</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:15%;background:#E94560"></div></div>
+    </div>
+
+    <div class="dim-card critical">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">Brand Entity</div>
+          <div class="dim-meta">Weight 15% · 3/15 pts</div>
+        </div>
+        <div class="dim-score critical">20</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:20%;background:#E94560"></div></div>
+    </div>
+
+    <div class="dim-card developing">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">Content Quality</div>
+          <div class="dim-meta">Weight 20% · 7/20 pts</div>
+        </div>
+        <div class="dim-score developing">35</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:35%;background:#EF9F27"></div></div>
+    </div>
+
+    <div class="dim-card developing">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">Technical Health</div>
+          <div class="dim-meta">Weight 15% · 6/15 pts</div>
+        </div>
+        <div class="dim-score developing">40</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:40%;background:#EF9F27"></div></div>
+    </div>
+
+    <div class="dim-card critical">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">AI Visibility</div>
+          <div class="dim-meta">Weight 15% · 1.5/15 pts</div>
+        </div>
+        <div class="dim-score critical">10</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:10%;background:#E94560"></div></div>
+    </div>
+
+    <div class="dim-card developing">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">Authority</div>
+          <div class="dim-meta">Weight 10% · 3/10 pts</div>
+        </div>
+        <div class="dim-score developing">30</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:30%;background:#EF9F27"></div></div>
+    </div>
+
+    <div class="dim-card strong">
+      <div class="dim-top">
+        <div>
+          <div class="dim-name">Revenue Impact</div>
+          <div class="dim-meta">Weight 5% · 2.25/5 pts</div>
+        </div>
+        <div class="dim-score strong">45</div>
+      </div>
+      <div class="dim-track"><div class="dim-fill" style="width:45%;background:#059669"></div></div>
+    </div>
+
+    <!-- Tier scale -->
+    <div class="tier-scale">
+      <div class="ts-label">Score Tier Reference</div>
+      <div style="position:relative">
+        <div class="ts-marker-wrap">
+          <div class="ts-marker-label" style="left:25.75%">25.75</div>
+          <div class="ts-marker" style="left:25.75%"></div>
+        </div>
+        <div class="ts-row">
+          <div class="ts-seg" style="background:#E94560;flex:30"></div>
+          <div class="ts-seg" style="background:#EF9F27;flex:25"></div>
+          <div class="ts-seg" style="background:#059669;flex:20"></div>
+          <div class="ts-seg" style="background:#065F46;flex:25"></div>
+        </div>
+      </div>
+      <div class="ts-ticks">
+        <span class="ts-tick">0</span>
+        <span class="ts-tick">30</span>
+        <span class="ts-tick">55</span>
+        <span class="ts-tick">75</span>
+        <span class="ts-tick">100</span>
+      </div>
+      <div class="ts-names">
+        <span class="ts-name">Critical</span>
+        <span class="ts-name">Developing</span>
+        <span class="ts-name">Strong</span>
+        <span class="ts-name">Leading</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const dims = [
+  { label: 'Structured\nData',  current: 15, target: 80  },
+  { label: 'Brand\nEntity',     current: 20, target: 75  },
+  { label: 'Content\nQuality',  current: 35, target: 80  },
+  { label: 'Technical\nHealth', current: 40, target: 75  },
+  { label: 'AI\nVisibility',    current: 10, target: 70  },
+  { label: 'Authority',         current: 30, target: 70  },
+  { label: 'Revenue\nImpact',   current: 45, target: 75  },
+];
+
+const ctx = document.getElementById('radarChart').getContext('2d');
+
+new Chart(ctx, {
+  type: 'radar',
+  data: {
+    labels: dims.map(d => d.label.split('\n')),
+    datasets: [
+      {
+        label: 'Target Score',
+        data: dims.map(d => d.target),
+        borderColor: 'rgba(26,26,46,0.4)',
+        borderWidth: 1.5,
+        borderDash: [5, 4],
+        backgroundColor: 'rgba(26,26,46,0.04)',
+        pointBackgroundColor: 'rgba(26,26,46,0.3)',
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        order: 2,
+      },
+      {
+        label: 'Current Score',
+        data: dims.map(d => d.current),
+        borderColor: '#E94560',
+        borderWidth: 2.5,
+        backgroundColor: 'rgba(233,69,96,0.12)',
+        pointBackgroundColor: '#E94560',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        order: 1,
+      },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    scales: {
+      r: {
+        min: 0,
+        max: 100,
+        ticks: {
+          stepSize: 25,
+          font: { family: "'DM Mono', monospace", size: 9 },
+          color: '#D1D5DB',
+          backdropColor: 'transparent',
+          display: true,
+        },
+        grid: {
+          color: '#E5E7EB',
+          circular: false,
+        },
+        angleLines: {
+          color: '#E5E7EB',
+          lineWidth: 1,
+        },
+        pointLabels: {
+          font: { family: "'DM Sans', sans-serif", size: 11, weight: '600' },
+          color: '#1A1A2E',
+          padding: 12,
+        }
+      }
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: ctx => ctx[0].label,
+          label: ctx => ` ${ctx.dataset.label}: ${ctx.raw}/100`,
+        },
+        backgroundColor: '#1A1A2E',
+        titleFont: { family: "'DM Sans', sans-serif", size: 11, weight: '700' },
+        bodyFont:  { family: "'DM Sans', sans-serif", size: 11 },
+        padding: 10,
+        cornerRadius: 8,
+      }
+    },
+    animation: {
+      duration: 900,
+      easing: 'easeOutQuart',
+    }
+  }
+});
+</script>
+</body>
+</html>
